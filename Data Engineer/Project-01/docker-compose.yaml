@@ -1,0 +1,41 @@
+services:
+  db:
+    container_name: postgres_db
+    image: postgres:15.15
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: mydatabase
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./postgres/airflow_init.sql:/docker-entrypoint-initdb.d/airflow_init.sql
+    networks:
+      - my_network
+
+  af:
+    container_name: airflow
+    image: apache/airflow:slim-3.1.6rc1-python3.12
+    environment:
+      AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@db:5432/airflow_db
+      _PIP_ADDITIONAL_REQUIREMENTS: "psycopg2-binary"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./api_request:/opt/airflow/api_requests
+    depends_on:
+      - db
+    command: >
+      bash -c "airflow db migrate && airflow standalone"
+    networks:
+      - my_network
+
+volumes:
+  db_data:
+
+networks:
+  my_network:
+    driver: bridge
